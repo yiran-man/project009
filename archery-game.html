@@ -310,19 +310,19 @@
             lastArrowTime: 0        // 最后一箭发射时间
         };
 
-        // 靶子环数配置（从外到内）
+        // 靶子环数配置（从外到内，1环到10环）
+        // 每个环的 outerRadius = 120 - (score-1) * 12
         const targetRings = [
-            { score: 1, color: '#FFFFFF', innerRadius: 0, outerRadius: 120 },
-            { score: 2, color: '#000000', innerRadius: 108, outerRadius: 120 },
-            { score: 3, color: '#FFFFFF', innerRadius: 96, outerRadius: 108 },
-            { score: 4, color: '#000000', innerRadius: 84, outerRadius: 96 },
-            { score: 5, color: '#FFFFFF', innerRadius: 72, outerRadius: 84 },
-            { score: 6, color: '#000000', innerRadius: 60, outerRadius: 72 },
-            { score: 7, color: '#FFFFFF', innerRadius: 48, outerRadius: 60 },
-            { score: 8, color: '#FF0000', innerRadius: 36, outerRadius: 48 },
-            { score: 9, color: '#FF0000', innerRadius: 24, outerRadius: 36 },
-            { score: 10, color: '#FFD700', innerRadius: 12, outerRadius: 24 },
-            { score: 10, color: '#FFD700', innerRadius: 0, outerRadius: 12 } // 内10环
+            { score: 1, color: '#FFFFFF', innerRadius: 108, outerRadius: 120 },   // 1环：最外层，白色
+            { score: 2, color: '#000000', innerRadius: 96, outerRadius: 108 },    // 2环：黑色
+            { score: 3, color: '#FFFFFF', innerRadius: 84, outerRadius: 96 },     // 3环：白色
+            { score: 4, color: '#000000', innerRadius: 72, outerRadius: 84 },     // 4环：黑色
+            { score: 5, color: '#FFFFFF', innerRadius: 60, outerRadius: 72 },     // 5环：白色
+            { score: 6, color: '#000000', innerRadius: 48, outerRadius: 60 },     // 6环：黑色
+            { score: 7, color: '#FFFFFF', innerRadius: 36, outerRadius: 48 },     // 7环：白色
+            { score: 8, color: '#FF0000', innerRadius: 24, outerRadius: 36 },     // 8环：红色
+            { score: 9, color: '#FF0000', innerRadius: 12, outerRadius: 24 },     // 9环：红色
+            { score: 10, color: '#FFD700', innerRadius: 0, outerRadius: 12 }      // 10环：金色（靶心）
         ];
 
         // DOM 元素引用
@@ -335,11 +335,62 @@
         const finalScoreDisplay = document.getElementById('finalScore');
         const ratingDisplay = document.getElementById('rating');
 
+        // 线段-圆相交检测算法
+        // 检测线段 (x1,y1)-(x2,y2) 是否与圆心 (cx,cy) 半径 r 的圆相交
+        // 返回交点参数 t（0<=t<=1 表示在线段上），如果不相交返回 null
+        function lineCircleIntersection(x1, y1, x2, y2, cx, cy, r) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const fx = x1 - cx;
+            const fy = y1 - cy;
+            
+            const a = dx * dx + dy * dy;
+            const b = 2 * (fx * dx + fy * dy);
+            const c = fx * fx + fy * fy - r * r;
+            
+            const discriminant = b * b - 4 * a * c;
+            
+            if (discriminant < 0) {
+                return null;
+            }
+            
+            discriminant = Math.sqrt(discriminant);
+            const t1 = (-b - discriminant) / (2 * a);
+            const t2 = (-b + discriminant) / (2 * a);
+            
+            // 检查哪个交点在线段上
+            const intersections = [];
+            if (t1 >= 0 && t1 <= 1) {
+                intersections.push({
+                    t: t1,
+                    x: x1 + t1 * dx,
+                    y: y1 + t1 * dy
+                });
+            }
+            if (t2 >= 0 && t2 <= 1) {
+                intersections.push({
+                    t: t2,
+                    x: x1 + t2 * dx,
+                    y: y1 + t2 * dy
+                });
+            }
+            
+            if (intersections.length === 0) {
+                return null;
+            }
+            
+            // 返回离线段起点最近的交点（t 较小的）
+            intersections.sort((a, b) => a.t - b.t);
+            return intersections[0];
+        }
+
         // 箭类
         class Arrow {
             constructor(x, y, angle, power) {
                 this.x = x;
                 this.y = y;
+                this.prevX = x;  // 记录上一帧的 X 位置
+                this.prevY = y;  // 记录上一帧的 Y 位置
                 this.angle = angle;
                 this.power = power;
                 this.vx = Math.cos(angle) * power;
@@ -351,6 +402,10 @@
             // 更新箭的位置
             update() {
                 if (this.stuck) return;
+                
+                // 记录上一帧位置（用于线段碰撞检测）
+                this.prevX = this.x;
+                this.prevY = this.y;
                 
                 // 应用重力
                 this.vy += CONFIG.GRAVITY;
@@ -372,18 +427,53 @@
                 this.checkTargetHit();
             }
 
-            // 检查是否命中靶子
+            // 检查是否命中靶子（使用线段-圆相交检测，防止隧道效应）
             checkTargetHit() {
+                // 方法1：检查当前位置是否在圆内（用于低速情况）
                 const dx = this.x - CONFIG.TARGET_X;
                 const dy = this.y - CONFIG.TARGET_Y;
                 const distance = Math.sqrt(dx * dx + dy * dy);
                 
+                // 方法2：使用线段-圆相交检测（用于高速情况，防止隧道效应）
+                // 检测从上一帧位置到当前位置的线段是否穿过靶子
+                const intersection = lineCircleIntersection(
+                    this.prevX, this.prevY,
+                    this.x, this.y,
+                    CONFIG.TARGET_X, CONFIG.TARGET_Y,
+                    CONFIG.TARGET_RADIUS
+                );
+                
+                // 判断是否命中：
+                // 1. 当前位置在圆内，或者
+                // 2. 线段穿过圆（检测到交点）
+                let hitDistance = null;
+                let hitX = null;
+                let hitY = null;
+                
                 if (distance <= CONFIG.TARGET_RADIUS) {
+                    // 当前位置在圆内
+                    hitDistance = distance;
+                    hitX = this.x;
+                    hitY = this.y;
+                } else if (intersection !== null) {
+                    // 线段穿过圆，使用交点位置
+                    hitX = intersection.x;
+                    hitY = intersection.y;
+                    const hitDx = hitX - CONFIG.TARGET_X;
+                    const hitDy = hitY - CONFIG.TARGET_Y;
+                    hitDistance = Math.sqrt(hitDx * hitDx + hitDy * hitDy);
+                    
+                    // 将箭的位置设置到交点处（让箭看起来是插在靶子上）
+                    this.x = hitX;
+                    this.y = hitY;
+                }
+                
+                if (hitDistance !== null) {
                     this.stuck = true;
                     this.active = true;
                     
                     // 计算命中环数
-                    const score = this.calculateScore(distance);
+                    const score = this.calculateScore(hitDistance);
                     
                     // 添加分数
                     gameState.score += score;
@@ -391,8 +481,8 @@
                     
                     // 添加命中特效
                     gameState.hitEffects.push({
-                        x: this.x,
-                        y: this.y,
+                        x: hitX,
+                        y: hitY,
                         score: score,
                         life: 60,
                         alpha: 1
@@ -402,7 +492,9 @@
 
             // 计算命中分数
             calculateScore(distance) {
-                // 从内到外检查环数
+                // 从内到外检查环数（从最高分开始检查）
+                // 因为 targetRings 数组是按从外到内（1环到10环）排列的
+                // 所以我们从最后一个元素（10环）开始检查
                 for (let i = targetRings.length - 1; i >= 0; i--) {
                     const ring = targetRings[i];
                     if (distance <= ring.outerRadius) {
