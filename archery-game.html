@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>射箭打靶游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 95%;
+            max-width: 1200px;
+        }
+
+        .game-title {
+            color: white;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        canvas {
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 100%);
+            border: 4px solid #fff;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            cursor: crosshair;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            margin-top: 20px;
+            padding: 15px 25px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .info-label {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .score-value {
+            color: #e74c3c;
+        }
+
+        .arrows-value {
+            color: #3498db;
+        }
+
+        .game-controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .instructions {
+            margin-top: 20px;
+            padding: 15px 25px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 10px;
+            text-align: center;
+            color: #333;
+            font-size: 0.95rem;
+        }
+
+        .game-over-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            animation: modalPop 0.3s ease-out;
+        }
+
+        @keyframes modalPop {
+            from {
+                transform: scale(0.8);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal-title {
+            font-size: 2rem;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .final-score {
+            font-size: 3.5rem;
+            font-weight: bold;
+            color: #e74c3c;
+            margin-bottom: 10px;
+        }
+
+        .final-score-label {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .rating {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border-radius: 25px;
+            display: inline-block;
+        }
+
+        @media (max-width: 768px) {
+            .game-title {
+                font-size: 1.8rem;
+            }
+
+            .game-info {
+                flex-direction: column;
+                gap: 15px;
+                padding: 15px;
+            }
+
+            .info-value {
+                font-size: 1.5rem;
+            }
+
+            .game-controls {
+                flex-direction: column;
+                width: 100%;
+            }
+
+            button {
+                width: 100%;
+            }
+
+            .modal-content {
+                padding: 25px;
+                margin: 20px;
+            }
+
+            .final-score {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="game-title">🏹 射箭打靶游戏</h1>
+        <canvas id="gameCanvas"></canvas>
+        
+        <div class="game-info">
+            <div class="info-item">
+                <span class="info-label">当前分数</span>
+                <span class="info-value score-value" id="scoreDisplay">0</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">剩余箭数</span>
+                <span class="info-value arrows-value" id="arrowsDisplay">10</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">蓄力力度</span>
+                <div style="width: 100px; height: 20px; background: #ddd; border-radius: 10px; overflow: hidden;">
+                    <div id="powerBar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #4CAF50, #FFC107, #f44336); transition: width 0.05s;"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="game-controls">
+            <button id="startBtn">开始游戏</button>
+            <button id="restartBtn" disabled>重新开始</button>
+        </div>
+        
+        <div class="instructions">
+            <p>🎯 移动鼠标瞄准 | 🔫 按住左键蓄力，松开发射</p>
+        </div>
+    </div>
+
+    <div class="game-over-modal" id="gameOverModal">
+        <div class="modal-content">
+            <h2 class="modal-title">🎮 游戏结束！</h2>
+            <div class="final-score" id="finalScore">0</div>
+            <div class="final-score-label">最终得分</div>
+            <div class="rating" id="rating">新手射手</div>
+            <br><br>
+            <button onclick="restartGame()">再玩一次</button>
+        </div>
+    </div>
+
+    <script>
+        // 游戏配置常量
+        const CONFIG = {
+            CANVAS_WIDTH: 1000,           // 画布宽度
+            CANVAS_HEIGHT: 600,           // 画布高度
+            TOTAL_ARROWS: 10,              // 总箭数
+            GRAVITY: 0.3,                  // 重力加速度
+            MAX_POWER: 20,                 // 最大蓄力值
+            MIN_POWER: 5,                  // 最小蓄力值
+            POWER_RATE: 0.15,              // 蓄力速度
+            TARGET_X: 850,                  // 靶子X坐标
+            TARGET_Y: 300,                  // 靶子Y坐标
+            TARGET_RADIUS: 120,            // 靶子半径
+            ARROW_LENGTH: 40,              // 箭的长度
+            ARROW_WIDTH: 4,                // 箭的宽度
+            BOW_POSITION: { x: 80, y: 300 } // 弓的位置
+        };
+
+        // 获取画布和上下文
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 设置画布尺寸
+        canvas.width = CONFIG.CANVAS_WIDTH;
+        canvas.height = CONFIG.CANVAS_HEIGHT;
+
+        // 游戏状态
+        let gameState = {
+            isPlaying: false,       // 是否正在游戏
+            score: 0,               // 当前分数
+            arrowsLeft: CONFIG.TOTAL_ARROWS,  // 剩余箭数
+            isPowering: false,      // 是否正在蓄力
+            power: CONFIG.MIN_POWER, // 当前蓄力值
+            powerDirection: 1,      // 蓄力方向（1:增加, -1:减少）
+            mouseX: 0,              // 鼠标X坐标
+            mouseY: 0,              // 鼠标Y坐标
+            arrows: [],             // 飞行中的箭数组
+            hitEffects: [],         // 命中特效数组
+            lastArrowTime: 0        // 最后一箭发射时间
+        };
+
+        // 靶子环数配置（从外到内）
+        const targetRings = [
+            { score: 1, color: '#FFFFFF', innerRadius: 0, outerRadius: 120 },
+            { score: 2, color: '#000000', innerRadius: 108, outerRadius: 120 },
+            { score: 3, color: '#FFFFFF', innerRadius: 96, outerRadius: 108 },
+            { score: 4, color: '#000000', innerRadius: 84, outerRadius: 96 },
+            { score: 5, color: '#FFFFFF', innerRadius: 72, outerRadius: 84 },
+            { score: 6, color: '#000000', innerRadius: 60, outerRadius: 72 },
+            { score: 7, color: '#FFFFFF', innerRadius: 48, outerRadius: 60 },
+            { score: 8, color: '#FF0000', innerRadius: 36, outerRadius: 48 },
+            { score: 9, color: '#FF0000', innerRadius: 24, outerRadius: 36 },
+            { score: 10, color: '#FFD700', innerRadius: 12, outerRadius: 24 },
+            { score: 10, color: '#FFD700', innerRadius: 0, outerRadius: 12 } // 内10环
+        ];
+
+        // DOM 元素引用
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const arrowsDisplay = document.getElementById('arrowsDisplay');
+        const powerBar = document.getElementById('powerBar');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const gameOverModal = document.getElementById('gameOverModal');
+        const finalScoreDisplay = document.getElementById('finalScore');
+        const ratingDisplay = document.getElementById('rating');
+
+        // 箭类
+        class Arrow {
+            constructor(x, y, angle, power) {
+                this.x = x;
+                this.y = y;
+                this.angle = angle;
+                this.power = power;
+                this.vx = Math.cos(angle) * power;
+                this.vy = Math.sin(angle) * power;
+                this.active = true;
+                this.stuck = false;
+            }
+
+            // 更新箭的位置
+            update() {
+                if (this.stuck) return;
+                
+                // 应用重力
+                this.vy += CONFIG.GRAVITY;
+                
+                // 更新位置
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                // 更新角度（根据速度方向）
+                this.angle = Math.atan2(this.vy, this.vx);
+                
+                // 检查是否超出边界
+                if (this.x < 0 || this.x > CONFIG.CANVAS_WIDTH || 
+                    this.y > CONFIG.CANVAS_HEIGHT + 100) {
+                    this.active = false;
+                }
+                
+                // 检查是否命中靶子
+                this.checkTargetHit();
+            }
+
+            // 检查是否命中靶子
+            checkTargetHit() {
+                const dx = this.x - CONFIG.TARGET_X;
+                const dy = this.y - CONFIG.TARGET_Y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance <= CONFIG.TARGET_RADIUS) {
+                    this.stuck = true;
+                    this.active = true;
+                    
+                    // 计算命中环数
+                    const score = this.calculateScore(distance);
+                    
+                    // 添加分数
+                    gameState.score += score;
+                    updateScoreDisplay();
+                    
+                    // 添加命中特效
+                    gameState.hitEffects.push({
+                        x: this.x,
+                        y: this.y,
+                        score: score,
+                        life: 60,
+                        alpha: 1
+                    });
+                }
+            }
+
+            // 计算命中分数
+            calculateScore(distance) {
+                // 从内到外检查环数
+                for (let i = targetRings.length - 1; i >= 0; i--) {
+                    const ring = targetRings[i];
+                    if (distance <= ring.outerRadius) {
+                        return ring.score;
+                    }
+                }
+                return 0;
+            }
+
+            // 绘制箭
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+                
+                // 绘制箭杆
+                ctx.fillStyle = '#8B4513';
+                ctx.fillRect(-CONFIG.ARROW_LENGTH, -CONFIG.ARROW_WIDTH / 2, 
+                            CONFIG.ARROW_LENGTH, CONFIG.ARROW_WIDTH);
+                
+                // 绘制箭头
+                ctx.fillStyle = '#C0C0C0';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(-10, -6);
+                ctx.lineTo(-10, 6);
+                ctx.closePath();
+                ctx.fill();
+                
+                // 绘制箭羽
+                ctx.fillStyle = '#FF6347';
+                ctx.beginPath();
+                ctx.moveTo(-CONFIG.ARROW_LENGTH + 5, 0);
+                ctx.lineTo(-CONFIG.ARROW_LENGTH + 15, -8);
+                ctx.lineTo(-CONFIG.ARROW_LENGTH + 5, 0);
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.moveTo(-CONFIG.ARROW_LENGTH + 5, 0);
+                ctx.lineTo(-CONFIG.ARROW_LENGTH + 15, 8);
+                ctx.lineTo(-CONFIG.ARROW_LENGTH + 5, 0);
+                ctx.fill();
+                
+                ctx.restore();
+            }
+        }
+
+        // 初始化游戏
+        function initGame() {
+            resetGameState();
+            updateScoreDisplay();
+            updateArrowsDisplay();
+            setupEventListeners();
+            gameLoop();
+        }
+
+        // 重置游戏状态
+        function resetGameState() {
+            gameState = {
+                isPlaying: false,
+                score: 0,
+                arrowsLeft: CONFIG.TOTAL_ARROWS,
+                isPowering: false,
+                power: CONFIG.MIN_POWER,
+                powerDirection: 1,
+                mouseX: CONFIG.BOW_POSITION.x + 100,
+                mouseY: CONFIG.BOW_POSITION.y,
+                arrows: [],
+                hitEffects: [],
+                lastArrowTime: 0
+            };
+        }
+
+        // 开始游戏
+        function startGame() {
+            resetGameState();
+            gameState.isPlaying = true;
+            startBtn.disabled = true;
+            restartBtn.disabled = false;
+            updateScoreDisplay();
+            updateArrowsDisplay();
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            gameOverModal.style.display = 'none';
+            startGame();
+        }
+
+        // 结束游戏
+        function endGame() {
+            gameState.isPlaying = false;
+            
+            // 显示最终得分
+            finalScoreDisplay.textContent = gameState.score;
+            
+            // 根据分数给出评价
+            let rating = '';
+            if (gameState.score >= 90) rating = '🏆 神射手';
+            else if (gameState.score >= 70) rating = '🎯 精英射手';
+            else if (gameState.score >= 50) rating = '🏹 熟练射手';
+            else if (gameState.score >= 30) rating = '🎪 初级射手';
+            else rating = '🌱 新手射手';
+            
+            ratingDisplay.textContent = rating;
+            
+            // 显示游戏结束弹窗
+            gameOverModal.style.display = 'flex';
+        }
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            // 鼠标移动
+            canvas.addEventListener('mousemove', handleMouseMove);
+            
+            // 鼠标按下（开始蓄力）
+            canvas.addEventListener('mousedown', handleMouseDown);
+            
+            // 鼠标松开（发射箭）
+            canvas.addEventListener('mouseup', handleMouseUp);
+            
+            // 鼠标离开画布
+            canvas.addEventListener('mouseleave', handleMouseLeave);
+            
+            // 按钮点击
+            startBtn.addEventListener('click', startGame);
+            restartBtn.addEventListener('click', restartGame);
+            
+            // 触摸事件支持
+            canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+            canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+            canvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+        }
+
+        // 触摸事件处理
+        function getTouchPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            let clientX, clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+
+        function handleTouchStart(e) {
+            e.preventDefault();
+            const pos = getTouchPos(e);
+            handleMouseMove({ ...e, ...pos });
+            handleMouseDown(e);
+        }
+
+        function handleTouchMove(e) {
+            e.preventDefault();
+            const pos = getTouchPos(e);
+            handleMouseMove({ ...e, ...pos });
+        }
+
+        function handleTouchEnd(e) {
+            e.preventDefault();
+            handleMouseUp(e);
+        }
+
+        // 鼠标移动处理
+        function handleMouseMove(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            gameState.mouseX = (e.clientX - rect.left) * scaleX;
+            gameState.mouseY = (e.clientY - rect.top) * scaleY;
+        }
+
+        // 鼠标按下处理
+        function handleMouseDown(e) {
+            if (!gameState.isPlaying) return;
+            if (gameState.arrowsLeft <= 0) return;
+            if (gameState.isPowering) return;
+            
+            gameState.isPowering = true;
+            gameState.power = CONFIG.MIN_POWER;
+            gameState.powerDirection = 1;
+        }
+
+        // 鼠标松开处理
+        function handleMouseUp(e) {
+            if (!gameState.isPlaying) return;
+            if (!gameState.isPowering) return;
+            if (gameState.arrowsLeft <= 0) return;
+            
+            // 发射箭
+            const angle = calculateAimAngle();
+            const arrow = new Arrow(
+                CONFIG.BOW_POSITION.x + 30,
+                CONFIG.BOW_POSITION.y,
+                angle,
+                gameState.power
+            );
+            
+            gameState.arrows.push(arrow);
+            gameState.arrowsLeft--;
+            updateArrowsDisplay();
+            
+            // 重置蓄力
+            gameState.isPowering = false;
+            gameState.power = CONFIG.MIN_POWER;
+            updatePowerBar();
+            
+            // 检查是否射完所有箭
+            if (gameState.arrowsLeft <= 0) {
+                setTimeout(() => {
+                    endGame();
+                }, 1500);
+            }
+        }
+
+        // 鼠标离开处理
+        function handleMouseLeave(e) {
+            if (gameState.isPowering) {
+                handleMouseUp(e);
+            }
+        }
+
+        // 计算瞄准角度
+        function calculateAimAngle() {
+            const dx = gameState.mouseX - CONFIG.BOW_POSITION.x;
+            const dy = gameState.mouseY - CONFIG.BOW_POSITION.y;
+            return Math.atan2(dy, dx);
+        }
+
+        // 更新分数显示
+        function updateScoreDisplay() {
+            scoreDisplay.textContent = gameState.score;
+        }
+
+        // 更新箭数显示
+        function updateArrowsDisplay() {
+            arrowsDisplay.textContent = gameState.arrowsLeft;
+        }
+
+        // 更新蓄力条显示
+        function updatePowerBar() {
+            const percentage = ((gameState.power - CONFIG.MIN_POWER) / 
+                              (CONFIG.MAX_POWER - CONFIG.MIN_POWER)) * 100;
+            powerBar.style.width = `${percentage}%`;
+        }
+
+        // 更新蓄力值
+        function updatePower() {
+            if (!gameState.isPowering) return;
+            
+            gameState.power += gameState.powerDirection * CONFIG.POWER_RATE;
+            
+            // 达到边界时反向
+            if (gameState.power >= CONFIG.MAX_POWER) {
+                gameState.power = CONFIG.MAX_POWER;
+                gameState.powerDirection = -1;
+            } else if (gameState.power <= CONFIG.MIN_POWER) {
+                gameState.power = CONFIG.MIN_POWER;
+                gameState.powerDirection = 1;
+            }
+            
+            updatePowerBar();
+        }
+
+        // 绘制背景
+        function drawBackground() {
+            // 绘制草地
+            const gradient = ctx.createLinearGradient(0, CONFIG.CANVAS_HEIGHT - 100, 
+                                                       0, CONFIG.CANVAS_HEIGHT);
+            gradient.addColorStop(0, '#8FBC8F');
+            gradient.addColorStop(1, '#228B22');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, CONFIG.CANVAS_HEIGHT - 100, CONFIG.CANVAS_WIDTH, 100);
+            
+            // 绘制远处的山
+            ctx.fillStyle = '#98D8C8';
+            ctx.beginPath();
+            ctx.moveTo(600, CONFIG.CANVAS_HEIGHT - 100);
+            ctx.lineTo(750, CONFIG.CANVAS_HEIGHT - 200);
+            ctx.lineTo(900, CONFIG.CANVAS_HEIGHT - 100);
+            ctx.fill();
+            
+            ctx.fillStyle = '#7EC8E3';
+            ctx.beginPath();
+            ctx.moveTo(750, CONFIG.CANVAS_HEIGHT - 100);
+            ctx.lineTo(900, CONFIG.CANVAS_HEIGHT - 180);
+            ctx.lineTo(1050, CONFIG.CANVAS_HEIGHT - 100);
+            ctx.fill();
+        }
+
+        // 绘制靶子
+        function drawTarget() {
+            const targetX = CONFIG.TARGET_X;
+            const targetY = CONFIG.TARGET_Y;
+            
+            // 绘制靶心支架
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(targetX - 5, targetY, 10, 200);
+            ctx.fillRect(targetX - 25, targetY + 190, 50, 20);
+            
+            // 绘制同心圆靶面（从外到内）
+            targetRings.forEach(ring => {
+                if (ring.outerRadius > 0) {
+                    ctx.beginPath();
+                    ctx.arc(targetX, targetY, ring.outerRadius, 0, Math.PI * 2);
+                    
+                    // 绘制环颜色
+                    ctx.fillStyle = ring.color;
+                    ctx.fill();
+                    
+                    // 绘制环边界（对于1-7环绘制黑色边界）
+                    if (ring.score <= 7) {
+                        ctx.strokeStyle = '#000';
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+                }
+            });
+            
+            // 绘制环数数字（1-10环）
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 14px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            // 1-5环（白色背景）数字用黑色
+            ctx.fillStyle = '#000';
+            for (let i = 1; i <= 5; i++) {
+                const radius = 114 - (i - 1) * 12;
+                ctx.fillText(i.toString(), targetX + radius, targetY);
+            }
+            
+            // 6-7环（黑色背景）数字用白色
+            ctx.fillStyle = '#FFF';
+            for (let i = 6; i <= 7; i++) {
+                const radius = 114 - (i - 1) * 12;
+                ctx.fillText(i.toString(), targetX + radius, targetY);
+            }
+            
+            // 8-9环（红色背景）数字用白色
+            ctx.fillStyle = '#FFF';
+            for (let i = 8; i <= 9; i++) {
+                const radius = 114 - (i - 1) * 12;
+                ctx.fillText(i.toString(), targetX + radius, targetY);
+            }
+            
+            // 10环（金色）数字用黑色
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 12px Arial';
+            ctx.fillText('10', targetX + 18, targetY);
+        }
+
+        // 绘制弓
+        function drawBow() {
+            const bowX = CONFIG.BOW_POSITION.x;
+            const bowY = CONFIG.BOW_POSITION.y;
+            const angle = calculateAimAngle();
+            
+            ctx.save();
+            ctx.translate(bowX, bowY);
+            ctx.rotate(angle);
+            
+            // 绘制弓身（弧形）
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(0, 0, 40, -Math.PI / 2, Math.PI / 2);
+            ctx.stroke();
+            
+            // 绘制弓弦
+            ctx.strokeStyle = '#DDD';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            // 蓄力时弓弦后拉
+            const pullBack = gameState.isPowering ? 
+                            (gameState.power - CONFIG.MIN_POWER) * 1.5 : 0;
+            
+            ctx.moveTo(0, -40);
+            ctx.lineTo(-pullBack, 0);
+            ctx.lineTo(0, 40);
+            ctx.stroke();
+            
+            // 如果正在蓄力，显示预瞄准的箭
+            if (gameState.isPowering) {
+                ctx.fillStyle = '#8B4513';
+                ctx.fillRect(-pullBack - CONFIG.ARROW_LENGTH + 10, -2, 
+                            CONFIG.ARROW_LENGTH, 4);
+                
+                // 箭头
+                ctx.fillStyle = '#C0C0C0';
+                ctx.beginPath();
+                ctx.moveTo(10, 0);
+                ctx.lineTo(0, -6);
+                ctx.lineTo(0, 6);
+                ctx.closePath();
+                ctx.fill();
+            }
+            
+            ctx.restore();
+            
+            // 绘制瞄准线
+            drawAimLine(bowX, bowY, angle);
+        }
+
+        // 绘制瞄准线
+        function drawAimLine(startX, startY, angle) {
+            if (!gameState.isPlaying) return;
+            
+            const power = gameState.isPowering ? gameState.power : CONFIG.MIN_POWER;
+            
+            // 计算预测轨迹点
+            const points = calculateTrajectoryPoints(
+                startX + 30, startY, angle, power, 50
+            );
+            
+            // 绘制虚线轨迹
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            
+            if (points.length > 0) {
+                ctx.moveTo(points[0].x, points[0].y);
+                for (let i = 1; i < points.length; i++) {
+                    ctx.lineTo(points[i].x, points[i].y);
+                }
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // 计算轨迹预测点
+        function calculateTrajectoryPoints(startX, startY, angle, power, maxPoints) {
+            const points = [];
+            let x = startX;
+            let y = startY;
+            let vx = Math.cos(angle) * power;
+            let vy = Math.sin(angle) * power;
+            
+            for (let i = 0; i < maxPoints; i++) {
+                points.push({ x, y });
+                
+                // 应用物理
+                vy += CONFIG.GRAVITY;
+                x += vx;
+                y += vy;
+                
+                // 检查是否超出边界或命中靶子
+                if (x > CONFIG.CANVAS_WIDTH || y > CONFIG.CANVAS_HEIGHT) {
+                    break;
+                }
+                
+                // 检查是否命中靶子区域
+                const dx = x - CONFIG.TARGET_X;
+                const dy = y - CONFIG.TARGET_Y;
+                if (Math.sqrt(dx * dx + dy * dy) <= CONFIG.TARGET_RADIUS) {
+                    break;
+                }
+            }
+            
+            return points;
+        }
+
+        // 绘制飞行中的箭
+        function drawArrows() {
+            gameState.arrows.forEach(arrow => {
+                if (arrow.active) {
+                    arrow.update();
+                    arrow.draw();
+                }
+            });
+            
+            // 移除不活跃的箭
+            gameState.arrows = gameState.arrows.filter(arrow => arrow.active);
+        }
+
+        // 绘制命中特效
+        function drawHitEffects() {
+            gameState.hitEffects.forEach(effect => {
+                // 绘制闪烁圆圈
+                const radius = 20 + (60 - effect.life) * 0.5;
+                const alpha = effect.alpha * 0.6;
+                
+                ctx.beginPath();
+                ctx.arc(effect.x, effect.y, radius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(255, 215, 0, ${alpha})`;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                
+                // 绘制分数文本
+                ctx.save();
+                ctx.globalAlpha = effect.alpha;
+                ctx.fillStyle = effect.score >= 8 ? '#FFD700' : '#FFF';
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // 文本向上浮动
+                const offsetY = (60 - effect.life) * 0.8;
+                ctx.fillText(`${effect.score}环！+${effect.score}分`, 
+                           effect.x, effect.y - 60 - offsetY);
+                
+                ctx.restore();
+                
+                // 更新效果生命
+                effect.life--;
+                effect.alpha = Math.max(0, effect.life / 60);
+            });
+            
+            // 移除过期特效
+            gameState.hitEffects = gameState.hitEffects.filter(effect => effect.life > 0);
+        }
+
+        // 绘制游戏提示
+        function drawGameTips() {
+            if (!gameState.isPlaying) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.font = 'bold 36px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#FFF';
+                ctx.fillText('点击"开始游戏"按钮开始', 
+                           CONFIG.CANVAS_WIDTH / 2, CONFIG.CANVAS_HEIGHT / 2);
+            }
+            
+            // 显示剩余箭数提示
+            if (gameState.isPlaying && gameState.arrowsLeft <= 0) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.font = 'bold 36px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#FFF';
+                ctx.fillText('计算成绩中...', 
+                           CONFIG.CANVAS_WIDTH / 2, CONFIG.CANVAS_HEIGHT / 2);
+            }
+        }
+
+        // 游戏主循环
+        function gameLoop() {
+            // 清除画布
+            ctx.clearRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
+            
+            // 更新蓄力
+            updatePower();
+            
+            // 绘制所有元素
+            drawBackground();
+            drawTarget();
+            drawBow();
+            drawArrows();
+            drawHitEffects();
+            drawGameTips();
+            
+            // 请求下一帧
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 初始化游戏
+        initGame();
+
+        // 暴露重启函数给全局（供弹窗按钮调用）
+        window.restartGame = restartGame;
+    </script>
+</body>
+</html>
