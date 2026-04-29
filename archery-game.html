@@ -348,7 +348,7 @@
             const b = 2 * (fx * dx + fy * dy);
             const c = fx * fx + fy * fy - r * r;
             
-            const discriminant = b * b - 4 * a * c;
+            let discriminant = b * b - 4 * a * c;
             
             if (discriminant < 0) {
                 return null;
